@@ -1,1 +1,16 @@
-﻿.npm-cache/
+# Dependencies
+node_modules/
+.npm-cache/
+
+# Build output
+dist/
+
+# Environment
+.env
+.env.local
+
+# Logs
+*.log
+
+# OS
+.DS_Store
