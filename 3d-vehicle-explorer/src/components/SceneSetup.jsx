@@ -1,47 +1,55 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
+import { Environment, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import FordRangerModel from './FordRangerModel.jsx'
+import TruckShadow from './TruckShadow.jsx'
+import SnowSpray from './SnowSpray.jsx'
 import DrivingCourse from './DrivingCourse.jsx'
 import VehicleController from './VehicleController.jsx'
 import { LabelProjector } from './PartLabels.jsx'
 
-const DEFAULT_CAM_POS = new THREE.Vector3(-4.9, 2.05, 5.15)
+const DEFAULT_CAM_POS = new THREE.Vector3(-4.75, 2.32, 4.95)
 const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 0.88, 0.1)
 
-function CameraRig({ resetToken, driving }) {
-  const { camera, controls } = useThree()
+function CameraRig({ resetToken, driving, exploded, explodeProgressRef }) {
+  const { camera, controls, size } = useThree()
+  const aspect = size.width / Math.max(1, size.height)
+  const fitted = useRef(new THREE.Vector3())
+  const target = useRef(new THREE.Vector3())
   const animRef = useRef(null)
-  const firstMount = useRef(true)
 
   useEffect(() => {
-    if (firstMount.current) {
-      firstMount.current = false
-      return
-    }
     if (driving) return
+    target.current.copy(DEFAULT_CAM_TARGET)
+    if (exploded) target.current.y = 2.15
+    const explodedFit = Math.max(1.45, 1.65 / aspect)
+    const distance = exploded ? explodedFit : Math.max(0.88, 1.22 / aspect)
+    fitted.current.copy(DEFAULT_CAM_POS).sub(DEFAULT_CAM_TARGET).multiplyScalar(distance).add(target.current)
     animRef.current = {
       startPos: camera.position.clone(),
       startTarget: controls ? controls.target.clone() : DEFAULT_CAM_TARGET.clone(),
+      reassembling: !exploded && explodeProgressRef.current > 0,
       t: 0,
     }
-  }, [resetToken, driving, camera, controls])
+  }, [resetToken, driving, camera, controls, aspect, exploded, explodeProgressRef])
 
   useFrame((_, delta) => {
     if (!animRef.current || driving) return
     animRef.current.t = Math.min(1, animRef.current.t + Math.min(delta, 0.05) / 0.6)
-    const ease = 1 - Math.pow(1 - animRef.current.t, 3)
+    const ease = animRef.current.reassembling
+      ? 1 - THREE.MathUtils.smoothstep(explodeProgressRef.current, 0, 1)
+      : 1 - Math.pow(1 - animRef.current.t, 3)
 
-    camera.position.lerpVectors(animRef.current.startPos, DEFAULT_CAM_POS, ease)
+    camera.position.lerpVectors(animRef.current.startPos, fitted.current, ease)
     if (controls) {
-      controls.target.lerpVectors(animRef.current.startTarget, DEFAULT_CAM_TARGET, ease)
+      controls.target.lerpVectors(animRef.current.startTarget, target.current, ease)
       controls.update()
     } else {
-      camera.lookAt(DEFAULT_CAM_TARGET)
+      camera.lookAt(target.current)
     }
 
-    if (animRef.current.t >= 1) {
+    if (ease >= 1) {
       animRef.current = null
     }
   })
@@ -49,60 +57,9 @@ function CameraRig({ resetToken, driving }) {
   return null
 }
 
-function ProceduralStudioEnv() {
-  return (
-    <Environment resolution={256} frames={1}>
-      {/* Overhead main softbox */}
-      <Lightformer
-        form="rect"
-        intensity={2.8}
-        color="#ffffff"
-        position={[0, 6, 1]}
-        rotation={[Math.PI / 2, 0, 0]}
-        scale={[10, 5, 1]}
-      />
-      {/* Left studio strip */}
-      <Lightformer
-        form="rect"
-        intensity={2.0}
-        color="#eef3ff"
-        position={[-6, 2, 2]}
-        rotation={[0, Math.PI / 2, 0]}
-        scale={[8, 2.5, 1]}
-      />
-      {/* Right warm studio strip */}
-      <Lightformer
-        form="rect"
-        intensity={1.9}
-        color="#fff4e4"
-        position={[6, 2, 2]}
-        rotation={[0, -Math.PI / 2, 0]}
-        scale={[8, 2.5, 1]}
-      />
-      {/* Back rim panel */}
-      <Lightformer
-        form="rect"
-        intensity={2.2}
-        color="#cfe0ff"
-        position={[0, 3, -7]}
-        rotation={[0, 0, 0]}
-        scale={[9, 2.5, 1]}
-      />
-      {/* Overhead fill ring */}
-      <Lightformer
-        form="ring"
-        intensity={1.4}
-        color="#ffffff"
-        position={[0, 5, 0]}
-        rotation={[Math.PI / 2, 0, 0]}
-        scale={6}
-      />
-    </Environment>
-  )
-}
-
 export default function SceneSetup({
   renderMode,
+  paint,
   exploded,
   driving,
   aboutOpen,
@@ -115,53 +72,54 @@ export default function SceneSetup({
   const explodeProgressRef = useRef(0)
 
   return (
-    <div className="fixed inset-0 z-[1]" aria-label="Interactive 3D Ford Ranger Explorer">
+    <div className="scene" aria-label="Interactive 3D Ford Ranger Explorer">
       <Canvas
         shadows="percentage"
         dpr={[1, 1.5]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         camera={{ position: [-4.9, 2.05, 5.15], fov: 40, near: 0.1, far: 140 }}
       >
-        <color attach="background" args={['#08090c']} />
-        <fog attach="fog" args={['#08090c', 24, 70]} />
+        <color attach="background" args={[driving ? '#c6d9e5' : '#0b0d12']} />
+        <fog attach="fog" args={driving ? ['#c6d9e5', 24, 82] : ['#0b0d12', 9, 38]} />
 
-        <ambientLight intensity={0.25} />
+        <ambientLight intensity={driving ? 0.4 : 0.24} />
+        <hemisphereLight args={[driving ? "#deefff" : "#ffffff", "#535053", 0.75]} />
         <directionalLight
           position={[-6, 9, 7]}
-          intensity={1.6}
+          intensity={driving ? 1.25 : 1.8}
           color="#fff6e8"
-          castShadow
+          castShadow={!driving}
           shadow-mapSize={[1024, 1024]}
           shadow-camera-near={1}
           shadow-camera-far={40}
-          shadow-camera-left={-12}
-          shadow-camera-right={12}
-          shadow-camera-top={12}
-          shadow-camera-bottom={-12}
+          shadow-camera-left={-5}
+          shadow-camera-right={5}
+          shadow-camera-top={5}
+          shadow-camera-bottom={-5}
           shadow-bias={-0.0005}
         />
         <directionalLight position={[7, 4, -6]} intensity={0.85} color="#8ab4ff" />
 
         <Suspense fallback={null}>
-          <ProceduralStudioEnv />
-
-          {/* Studio Ground Plane */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[140, 140]} />
-            <meshStandardMaterial color="#11141b" roughness={0.95} metalness={0.04} />
-          </mesh>
-
-          {/* Subtle Studio Grid (hidden while driving) */}
-          <gridHelper
-            args={[44, 44, '#2a3345', '#1a202c']}
-            position={[0, 0.004, 0]}
-            visible={!driving}
+          <Environment
+            preset="studio"
+            extensions={loader => loader.setPath('/models/')}
+            environmentRotation={[0, 0.65, 0]}
+            environmentIntensity={driving ? 0.08 : 0.23}
           />
 
-          <DrivingCourse visible={driving} />
+          {!driving && <pointLight position={[0, 4, 0]} intensity={20} color="#dae7ff" />}
+          <mesh visible={!driving} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[140, 140]} />
+            <meshPhongMaterial color="#0b0d12" specular="#373b43" shininess={9} toneMapped={false} />
+          </mesh>
+
+          {driving && <DrivingCourse />}
 
           <FordRangerModel
             renderMode={renderMode}
+            driving={driving}
+            paint={paint}
             exploded={exploded}
             vehicleRefs={vehicleRefs}
             explodeProgressRef={explodeProgressRef}
@@ -172,13 +130,13 @@ export default function SceneSetup({
             enableDamping
             dampingFactor={0.07}
             minDistance={2.8}
-            maxDistance={16}
+            maxDistance={32}
             maxPolarAngle={Math.PI * 0.48}
             target={[0, 0.88, 0.1]}
             enabled={!driving}
           />
 
-          <CameraRig resetToken={resetToken} driving={driving} />
+          <CameraRig explodeProgressRef={explodeProgressRef} exploded={exploded} resetToken={resetToken} driving={driving} />
 
           <VehicleController
             driving={driving}
@@ -188,6 +146,9 @@ export default function SceneSetup({
             telemetryRef={telemetryRef}
             onTriggerReset={onTriggerReset}
           />
+
+          {driving && <TruckShadow vehicleRefs={vehicleRefs} />}
+          {driving && <SnowSpray key={resetToken} vehicleRefs={vehicleRefs} telemetryRef={telemetryRef} />}
 
           <LabelProjector
             vehicleRefs={vehicleRefs}

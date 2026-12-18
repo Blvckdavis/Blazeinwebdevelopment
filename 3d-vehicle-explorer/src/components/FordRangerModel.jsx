@@ -1,95 +1,78 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { ContactShadows } from '@react-three/drei'
-import { easing } from 'maath'
-import { PARTS, WHEEL_SPECS } from '../data/parts.js'
+import { ContactShadows, useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import { PARTS } from '../data/parts.js'
 import { applyRenderMode, createMaterials, disposeMaterials } from '../three/materials.js'
+import { prepareRanger } from '../three/ranger.js'
 import Exterior from './model/Exterior.jsx'
 import Internals from './model/Internals.jsx'
-import Wheel from './model/Wheel.jsx'
+
+useGLTF.preload('/models/ford-ranger.glb')
 
 export default function FordRangerModel({
-  renderMode,
-  exploded,
-  vehicleRefs,
-  explodeProgressRef,
+  renderMode, exploded, driving, paint, vehicleRefs, explodeProgressRef,
 }) {
-  const mats = useMemo(() => createMaterials(), [])
-  const liftGroupRef = useRef()
+  const { scene } = useGLTF('/models/ford-ranger.glb')
+  const ranger = useMemo(() => prepareRanger(scene), [scene])
+  const mats = useMemo(createMaterials, [])
+  const [assembled, setAssembled] = useState(true)
+  const lift = useRef()
+  const internals = useRef()
+  const refs = vehicleRefs.current
 
-  useEffect(() => {
-    return () => disposeMaterials(mats)
-  }, [mats])
+  useLayoutEffect(() => {
+    refs.ranger = ranger
+    return () => { refs.ranger = null }
+  }, [refs, ranger])
 
-  useEffect(() => {
+  useEffect(() => () => {
+    ranger.shell.dispose()
+    for (const wheel of ranger.wheels) wheel.geometry.dispose()
+    disposeMaterials(mats)
+  }, [mats, ranger])
+
+  useLayoutEffect(() => {
     applyRenderMode(mats, renderMode)
   }, [mats, renderMode])
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05)
-    const target = exploded ? 1 : 0
-    easing.damp(explodeProgressRef, 'current', target, 0.35, dt)
-
-    const p = explodeProgressRef.current
-    const e = 1 - Math.pow(1 - p, 3)
-
-    if (liftGroupRef.current) {
-      liftGroupRef.current.position.y = 0.55 * e
-    }
+    const direction = exploded ? 1 : -1
+    const p = driving ? 0 : THREE.MathUtils.clamp(explodeProgressRef.current + direction * delta / 2, 0, 1)
+    if (assembled !== (p === 0)) setAssembled(p === 0)
+    explodeProgressRef.current = p
+    const e = p * p * (3 - 2 * p)
+    lift.current.position.y = 0.55 * e
+    internals.current.visible = renderMode === 'xray' || p > 0
 
     for (const part of PARTS) {
-      const group = vehicleRefs.current.parts[part.id]
-      if (!group || part.id === 'wheels') continue
-      group.position.set(
-        part.explodeOffset[0] * e,
-        part.explodeOffset[1] * e,
-        part.explodeOffset[2] * e
-      )
+      const group = refs.parts[part.id]
+      if (group) group.position.fromArray(part.explodeOffset).multiplyScalar(e)
     }
-
-    for (const spec of WHEEL_SPECS) {
-      const mount = vehicleRefs.current.wheelMounts[spec.id]
-      if (!mount) continue
-      mount.position.set(
-        spec.x + spec.explodeOffset[0] * e,
-        0.41 + spec.explodeOffset[1] * e,
-        spec.z + spec.explodeOffset[2] * e
-      )
+    if (driving) return
+    for (const wheel of ranger.wheels) {
+      const mount = refs.wheelMounts[wheel.id]
+      mount.position.fromArray(wheel.explodeOffset).multiplyScalar(e)
+      mount.position.x += wheel.x
+      mount.position.y += wheel.radius
+      mount.position.z += wheel.z
     }
   })
 
+  // Bind the estimated chassis's original axle locations to the GLB wheel hubs.
+  const chassisScale = ranger.wheelbase / 3.22
+  const chassisZ = ranger.wheels[0].z - 1.58 * chassisScale
   return (
-    <group ref={(el) => (vehicleRefs.current.root = el)}>
-      <ContactShadows
-        position={[0, 0.01, 0]}
-        scale={7.2}
-        blur={2.4}
-        far={2.2}
-        resolution={256}
-        opacity={0.55}
-        color="#000000"
-      />
-
-      <group ref={(el) => (vehicleRefs.current.suspension = el)}>
-        <group ref={liftGroupRef}>
-          <Exterior mats={mats} partRefs={{ current: vehicleRefs.current.parts }} />
-          <Internals mats={mats} partRefs={{ current: vehicleRefs.current.parts }} />
-
-          <group ref={(el) => (vehicleRefs.current.parts.wheels = el)}>
-            {WHEEL_SPECS.map((spec) => (
-              <Wheel
-                key={spec.id}
-                spec={spec}
-                mats={mats}
-                mountRef={(el) => (vehicleRefs.current.wheelMounts[spec.id] = el)}
-                steerRef={(el) => {
-                  vehicleRefs.current.wheelSteers[spec.id] = el
-                }}
-                spinRef={(el) => {
-                  vehicleRefs.current.wheelSpins[spec.id] = el
-                }}
-              />
-            ))}
+    <group ref={el => { refs.root = el }}>
+      {!driving && !exploded && assembled && renderMode === 'showcase' && (
+        <ContactShadows frames={1} position={[0, 0.005, 0]} scale={7.2}
+          blur={2.4} far={1.4} resolution={512} opacity={0.82} color="#000000" />
+      )}
+      <group ref={el => { refs.suspension = el }}>
+        <group ref={lift}>
+          <Exterior ranger={ranger} mode={renderMode} paint={paint} vehicleRefs={vehicleRefs} />
+          <group ref={internals} position={[0, 0, chassisZ]} scale={[0.94, 0.94, chassisScale]}>
+            <Internals mats={mats} partRefs={{ current: refs.parts }} />
           </group>
         </group>
       </group>

@@ -34,7 +34,14 @@ export default function Internals({ mats, partRefs }) {
       return new THREE.TubeGeometry(curve, 14, 0.022, 8, false)
     })
 
-    return { spring, exhaustPipe, runners }
+    const cables = [-0.51, -0.65].map((x, i) => {
+      const path = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x, 1.05, 1.95), new THREE.Vector3(x, 1.12, 1.77),
+        new THREE.Vector3(-0.43, 1.02, 1.47 - i * 0.09), new THREE.Vector3(-0.22, 0.91, 1.47 - i * 0.09),
+      ])
+      return new THREE.TubeGeometry(path, 16, 0.016, 6, false)
+    })
+    return { spring, exhaustPipe, runners, cables }
   }, [])
 
   return (
@@ -63,16 +70,16 @@ export default function Internals({ mats, partRefs }) {
           radius={0.02}
           smoothness={2}
           position={[0.36, 0.84, 1.72]}
-          material={mats.intake}
+          material={mats.engineIntake}
         />
         {geom.runners.map((geo, i) => (
-          <mesh key={i} geometry={geo} material={mats.intake} />
+          <mesh key={i} geometry={geo} material={mats.engineIntake} />
         ))}
         {/* Compact Turbocharger Snail (-X side) */}
         <mesh position={[-0.35, 0.82, 1.72]} rotation={[0, Math.PI / 2, 0]} material={mats.engineAlloy}>
           <torusGeometry args={[0.08, 0.035, 10, 20]} />
         </mesh>
-        <mesh position={[-0.35, 0.82, 1.78]} rotation={[Math.PI / 2, 0, 0]} material={mats.intake}>
+        <mesh position={[-0.35, 0.82, 1.78]} rotation={[Math.PI / 2, 0, 0]} material={mats.engineIntake}>
           <cylinderGeometry args={[0.06, 0.06, 0.1, 14]} />
         </mesh>
       </group>
@@ -117,6 +124,7 @@ export default function Internals({ mats, partRefs }) {
           material={mats.battery}
           castShadow
         />
+        {geom.cables.map((cable, i) => <mesh key={i} geometry={cable} material={mats.cable} />)}
         <mesh position={[-0.51, 1.03, 1.95]} material={mats.termRed}>
           <cylinderGeometry args={[0.022, 0.022, 0.045, 10]} />
         </mesh>
@@ -147,7 +155,7 @@ export default function Internals({ mats, partRefs }) {
           <mesh
             key={`arm-${side}`}
             position={[side * 0.62, 0.42, 1.58]}
-            material={mats.frameSteel}
+            material={mats.suspensionSteel}
           >
             <boxGeometry args={[0.36, 0.05, 0.18]} />
           </mesh>
@@ -156,7 +164,7 @@ export default function Internals({ mats, partRefs }) {
         {COILOVER_POSITIONS.map(([cx, cy, cz], i) => (
           <group key={`coil-${i}`} position={[cx, cy, cz]}>
             <mesh geometry={geom.spring} material={mats.spring} />
-            <mesh position={[0, 0.17, 0]} material={mats.frameSteel}>
+            <mesh position={[0, 0.17, 0]} material={mats.suspensionSteel}>
               <cylinderGeometry args={[0.028, 0.028, 0.36, 10]} />
             </mesh>
           </group>
@@ -167,7 +175,7 @@ export default function Internals({ mats, partRefs }) {
             <mesh
               key={`leaf-${side}-${layer}`}
               position={[side * 0.56, 0.42 - layer * 0.018, -1.64]}
-              material={mats.frameSteel}
+              material={mats.suspensionSteel}
             >
               <boxGeometry args={[0.06, 0.014, 0.95 - layer * 0.18]} />
             </mesh>

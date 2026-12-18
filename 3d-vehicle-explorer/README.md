@@ -1,54 +1,53 @@
-# 3D Vehicle Explorer — Ford Ranger XLT FX4
+# 3D Vehicle Explorer v3
 
-An interactive, browser-based **3D Vehicle Explorer** built with **Vite + React + Tailwind CSS + Three.js (`@react-three/fiber`, `@react-three/drei`) + Framer Motion** for a student IT project demonstrating procedural 3D graphics, view switching, interactive assembly exploration, simplified driving physics, and manual software testing.
+Configure a Ford Ranger, inspect its assemblies, then drive it across a snowy off-road course. The viewer preloads the local 2019 Ranger GLB and uses a local copy of the drei studio HDR. The mechanical assemblies and snow course use procedural Three.js geometry.
 
-## Quick Run Instructions
+## Run
 
-```powershell
-cd 3d-vehicle-explorer
-npm install
-npm run dev
-```
+From `3d-vehicle-explorer`, run `npm ci` and `npm run dev`. Open the local URL printed by Vite. To check the production bundle, run `npm run build`, followed by `npm run preview`.
 
-Other scripts:
-- `npm run build` — creates the production bundle in `dist/`
-- `npm run preview` — serves the production build locally
+The app uses React, React Three Fiber, drei, Tailwind CSS and Framer Motion. The source is JavaScript/JSX. There is no TypeScript project or separate type-check script.
 
----
+## Showroom and inspection
 
-## Design & Technical Notes
+- Five paint finishes update the shared clearcoat material. XL, XLT FX4 and Lariat FX4 use the same GLB exterior. The trim prices and specification presets are illustrative USD configurations for this project.
+- The four counters animate on entry and trim selection. XLT FX4 displays 270 hp, 310 lb-ft, 7,500 lbs towing and 8.9 in clearance.
+- Showcase uses physical materials. Wireframe draws electric-blue mesh lines. X-Ray uses a translucent shell and orange emissive materials for the engine, suspension, wiring, battery, driveshaft, exhaust and fuel tank.
+- Exploded View lifts the shell and separates the wheels and internal assemblies over two seconds. Thin leader lines connect projected anchors to labels. Hidden and inferred parts carry an **ESTIMATED** badge. The inspection views make room for these callouts.
+- Drag to orbit and scroll to zoom. **Reset Camera** or **R** returns to the default view. **About Project** opens the project notes, model and photo credits, and estimation caveat.
 
-- **100% Procedural Geometry & Materials:** All vehicle body panels, wheel arches (`THREE.Shape` + `ExtrudeGeometry`), internals, and driving obstacles are generated in code with zero external `.glb` models or image textures.
-- **Procedural Studio Environment:** Instead of `@react-three/drei`'s `<Environment preset="studio" />` (which downloads an external HDR file from a CDN at runtime), `SceneSetup.jsx` builds an equivalent studio rig using procedural `<Lightformer>` panels inside `<Environment resolution={256} frames={1}>` so the app runs offline with zero external asset requests.
-- **Estimated / Hidden Components:** Because the primary reference is a single front-three-quarter photograph (with side-profile, rear-detail, and blueprint references used for proportions), hidden exterior details (rear tailgate/bumper/bedliner, brake rotors/calipers) and internal parts (2.3L EcoBoost engine, radiator/fan, 12V battery, ladder frame & coilovers, driveshaft/differential, exhaust & muffler, fuel tank, cabin seats & steering) are **estimated** and tagged with an `ESTIMATED` badge in Exploded View and X-Ray mode.
-- **Reference Photo Credit:** Kevauto, Wikimedia Commons, CC BY-SA 4.0.
+## Snow course
 
----
+**Drive It** enters the course with the selected paint. Follow the orange-tipped poles along the winding packed trail, or explore the surrounding hills. **Exit Drive Mode** returns to the showroom.
 
-## Manual Test Checklist
+| Input | Action |
+| --- | --- |
+| W / Up | Accelerate forward |
+| S / Down | Decelerate, then reverse |
+| A or D / Left or Right | Steer |
+| Space | Brake |
+| R / Reset Truck | Return to the trailhead |
 
-### 1. Camera & Initial Scene
-- [ ] App loads with zero console or WebGL errors and the Saber Metallic Orange Ford Ranger XLT FX4 centered cleanly.
-- [ ] **Drag** rotates smoothly around the truck with damping; **Scroll** zooms within bounds without clipping into the ground.
-- [ ] **Reset Camera** (or pressing `R`) smoothly returns to the default front-right 3/4 view.
+This is a simplified kinematic bicycle simulation. The wheels sample the same triangles used to render the snow. Their independent travel follows local contact heights while the chassis responds to average height, pitch and roll. Boulders and the course perimeter stop the truck. The rear camera follows terrain elevation. The HUD reports speed in mph and the current gear.
 
-### 2. View Switching (`Shaded` / `Wireframe` / `X-Ray`)
-- [ ] **Wireframe** renders the procedural mesh topology cleanly across all body, wheel, and internal parts.
-- [ ] **X-Ray** makes the outer shell translucent (`opacity: 0.12`, `depthWrite: false`) while keeping internal assemblies opaque and showing `ESTIMATED` callout labels for every internal part.
-- [ ] **Shaded** restores the clearcoat metallic paint, tinted glass, and matte trim cleanly with no leftover transparency.
+Canvas DPR is capped at `[1, 1.5]`. Rocks and trail markers use instancing. A single Points draw call recycles 128 snow particles behind the rear tires. The off-road scene mounts only during driving.
 
-### 3. Exploded View & Labels
-- [ ] **Exploded View** smoothly separates the Hood, Front Fascia & Grille, Body Shell & Cab, Pickup Bed & Tailgate, Wheels/Rotors/Calipers, and all internal subsystems.
-- [ ] Callout labels and SVG leader lines track each separated part with **zero overlapping labels** and clear `ESTIMATED` badges on hidden/internal assemblies.
-- [ ] Toggling **Exploded View** off smoothly reassembles every part back to its origin and hides exploded labels.
+## Manual test checklist
 
-### 4. Driving Demo (`Simplified Simulation`)
-- [ ] **Drive Mode** exits Exploded View (if active), switches to Shaded, reveals the test pad (2 speed bumps, suspension ramp, cones), and displays the **Driving Controls** keyboard guide + **Simplified Simulation** speedometer.
-- [ ] `W` / `↑` accelerates forward (`D`), `S` / `↓` brakes/reverses (`R`), `A`/`D` or `←`/`→` steers the front wheels and turns the truck, and `Space` brakes to `0 km/h` (`P`).
-- [ ] Driving over **Speed Bump 1**, **Speed Bump 2**, and the **Suspension Ramp** animates chassis heave/pitch/roll and updates the terrain readout while the follow camera smoothly trails the truck.
+- [ ] Load the production preview. Confirm the orange truck renders, the four counters settle at the XLT FX4 values and the browser console stays clear of errors.
+- [ ] Select each of the five labeled swatches. Orbit the truck and inspect paint on the cab, hood and bed. Select each trim and verify its selected price and counter animation.
+- [ ] Switch between Showcase, Wireframe and X-Ray, including rapid switches. Check the fade, fine blue edges, translucent shell, orange engine/cables/suspension and matching legend. Return to Showcase and confirm the selected paint and normal glass return.
+- [ ] Toggle Exploded View both ways, including a reversal mid-transition. Inspect the two-second travel, tracking leader lines and ESTIMATED badges. Drag and zoom, then test Reset Camera and R.
+- [ ] Open About Project. Check the photo credit and estimated-part notes. Close it with the close button, backdrop and Escape.
+- [ ] Select Drive It. Check the snowy hills, scattered boulders and trail poles. Confirm both showroom panels disappear and the simulation label, speed in mph, keyboard guide and exit control are visible.
+- [ ] Drive with WASD and repeat with the arrow keys. Check gradual acceleration, front-wheel steering, reverse gear, individual wheel travel over uneven terrain and smooth rear-camera tracking.
+- [ ] Accelerate and watch spray at the rear tires. Brake with Space until the speed reads zero and the spray clears. Drive into a boulder or the perimeter and verify the truck stops and can back away.
+- [ ] Press R while moving. Check the trailhead, zero mph and cleared spray. Exit and re-enter Drive Mode. Check paint/trim retention, the studio orbit controls and clean state on re-entry.
+- [ ] Resize to a narrow screen. Verify the model, swatches, trim prices, counters and controls remain reachable without horizontal scrolling. Test the course with a connected keyboard.
 
-### 5. Reset, About Drawer & Responsive Layout
-- [ ] Pressing `R` (or clicking **Reset Truck**) while driving returns the truck to the start line at `0 km/h`.
-- [ ] Exiting **Drive Mode** restores the studio grid, re-enables `OrbitControls`, and resets the camera smoothly.
-- [ ] **About Project** opens the slide-over drawer with project notes, the single-photo limitation callout, and `Kevauto, Wikimedia Commons, CC BY-SA 4.0` credit; `Close`, backdrop click, or `Esc` closes it.
-- [ ] At mobile width (`390×844`), the canvas, top HUD, and bottom dock fit cleanly with zero horizontal overflow.
+## Local assets and credits
+
+- [2019 Ford Ranger](https://sketchfab.com/3d-models/2019-ford-ranger-602aa36a40344070985a65b52e066b33) by [asian3dmodel](https://sketchfab.com/nguyenhoanglam20100609), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source GLB is stored unchanged at `public/models/ford-ranger.glb`. At runtime the viewer fits it to 5.45 m along Z, centers X/Z, grounds all four tires and adjusts the paint and wheel pivots. The wheel UV islands and orange paint mask in `ranger.js` and `Exterior.jsx` are specific to this model's combined texture.
+- The local `studio_small_03_1k.hdr` comes from the [drei studio preset](https://github.com/pmndrs/drei-assets/blob/456060a26bbeb8fdf79326f224b6d99b8bcce736/hdri/studio_small_03_1k.hdr).
+
+The primary front-three-quarter reference photograph is credited to Kevauto, Wikimedia Commons, CC BY-SA 4.0. Additional side, rear and blueprint references informed proportions. Hidden parts, cables and suspension details are estimates.

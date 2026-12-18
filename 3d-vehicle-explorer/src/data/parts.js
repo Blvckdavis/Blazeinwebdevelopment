@@ -1,40 +1,16 @@
 export const PARTS = [
   {
-    id: 'hood',
-    label: 'Sculpted Hood',
-    estimated: false,
-    internal: false,
-    explodeOffset: [0, 1.15, 0.6],
-    anchor: [0, 1.25, 1.8],
-  },
-  {
-    id: 'fascia',
-    label: 'Front Fascia & Grille',
-    estimated: false,
-    internal: false,
-    explodeOffset: [0, 0.1, 1.45],
-    anchor: [0.55, 0.95, 2.7],
-  },
-  {
     id: 'body',
     label: 'Body Shell & Cab',
     estimated: false,
     internal: false,
-    explodeOffset: [0, 0.8, -0.15],
-    anchor: [0, 1.85, 0.1],
-  },
-  {
-    id: 'bed',
-    label: 'Pickup Bed & Tailgate',
-    estimated: true,
-    internal: false,
-    explodeOffset: [0, 0.35, -1.55],
-    anchor: [0, 1.3, -1.9],
+    explodeOffset: [0, 1.95, 0],
+    anchor: [0, 1.8, 0.1],
   },
   {
     id: 'wheels',
-    label: 'Wheels, Rotors & Calipers',
-    estimated: true,
+    label: 'Wheels & Tires',
+    estimated: false,
     internal: false,
     explodeOffset: [0, 0, 0],
     anchor: [-0.95, 0.46, 1.58],
@@ -52,7 +28,7 @@ export const PARTS = [
     label: 'Radiator & Fan',
     estimated: true,
     internal: true,
-    explodeOffset: [0, 0.25, 1.55],
+    explodeOffset: [0, 0.25, 1.2],
     anchor: [0, 1.1, 2.42],
   },
   {
@@ -106,8 +82,8 @@ export const PARTS = [
 ]
 
 export const WHEEL_SPECS = [
-  { id: 'fl', x: 0.86, z: 1.58, side: 1, front: true, explodeOffset: [0.9, 0, 0.25] },
-  { id: 'fr', x: -0.86, z: 1.58, side: -1, front: true, explodeOffset: [-0.9, 0, 0.25] },
-  { id: 'rl', x: 0.86, z: -1.64, side: 1, front: false, explodeOffset: [0.9, 0, -0.25] },
-  { id: 'rr', x: -0.86, z: -1.64, side: -1, front: false, explodeOffset: [-0.9, 0, -0.25] },
+  { id: 'fl', side: 1, front: true, explodeOffset: [0.9, 0, 0.25] },
+  { id: 'fr', side: -1, front: true, explodeOffset: [-0.9, 0, 0.25] },
+  { id: 'rl', side: 1, front: false, explodeOffset: [0.9, 0, -0.25] },
+  { id: 'rr', side: -1, front: false, explodeOffset: [-0.9, 0, -0.25] },
 ]

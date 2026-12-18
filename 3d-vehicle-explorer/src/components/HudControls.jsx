@@ -1,229 +1,94 @@
-import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { animate, useReducedMotion } from 'framer-motion'
+import { PAINTS, TRIMS, SPECS } from '../data/showroom.js'
 
-const RENDER_MODES = [
-  { id: 'shaded', label: 'Shaded', testId: 'mode-shaded' },
-  { id: 'wireframe', label: 'Wireframe', testId: 'mode-wireframe' },
-  { id: 'xray', label: 'X-Ray', testId: 'mode-xray' },
-]
+const paths = {
+  explore: 'm2 15 7-10h5l-7 10z M12 15l7-10h3l-7 10z',
+  layers: 'm12 3 9 5-9 5-9-5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+  reset: 'M3 11a9 9 0 1 1 2 7 M3 4v7h7',
+  mouse: 'M12 3c-4 0-7 3-7 7v4a7 7 0 0 0 14 0v-4c0-4-3-7-7-7z M12 3v6',
+  arrow: 'M4 12h15 M13 5l7 7-7 7',
+}
+function Icon({name}) {
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill={name === 'explore' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+}
+const modes = [['showcase', 'Showcase'], ['wireframe', 'Wireframe'], ['xray', 'X-Ray']]
 
-export default function HudControls({
-  renderMode,
-  onChangeRenderMode,
-  exploded,
-  onToggleExploded,
-  driving,
-  onToggleDriving,
-  onReset,
-  onOpenAbout,
-  aboutOpen,
-  telemetryRef,
-}) {
-  const [telemetry, setTelemetry] = useState({
-    speedKmh: 0,
-    gear: 'P',
-    terrain: 'Flat Track',
-  })
+export function Header({mode, setMode, driving, toggleDrive, onAbout, aboutOpen}) {
+  return <header className="toolbar">
+    <div className="brand"><Icon name="explore" />3D Vehicle Explorer</div>
+    {driving ? <button className="exit" onClick={toggleDrive}>Exit Drive Mode</button> :
+      <nav aria-label="Rendering mode">{modes.map(([id,label]) => <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>)}</nav>}
+    <button className="about" onClick={onAbout} aria-expanded={aboutOpen} aria-controls="about-drawer">About Project</button>
+  </header>
+}
 
+function Counters({trim}) {
+  const refs = useRef([])
+  const reduced = useReducedMotion()
   useEffect(() => {
-    if (!driving) return
-    const id = window.setInterval(() => {
-      setTelemetry({ ...telemetryRef.current })
+    function update(t) {
+      trim.specs.forEach((n, i) => {
+        if (!refs.current[i]) return
+        refs.current[i].textContent = (n * t).toLocaleString('en-US', {minimumFractionDigits: i === 3 ? 1 : 0, maximumFractionDigits: i === 3 ? 1 : 0})
+      })
+    }
+    if (reduced) { update(1); return }
+    const anim = animate(0, 1, {duration: 0.85, ease: 'easeOut', onUpdate: update})
+    return () => anim.stop()
+  }, [trim, reduced])
+  return <aside className="spec-panel rail" aria-label="Illustrative performance specifications">
+    <h2>Performance</h2>
+    <dl>{SPECS.map(([label, unit], i) => <div key={label}>
+      <dt>{label}</dt><dd><span ref={el => { refs.current[i] = el }}>0</span> <small>{unit}</small></dd>
+    </div>)}</dl>
+  </aside>
+}
+
+export function Showroom({paint, setPaint, trim, setTrim, onDrive}) {
+  return <>
+    <aside className="config rail">
+      <h1>Ford Ranger</h1><div className="trim-name">{trim.name}</div>
+      <p className="summary">Explore the 2019 Ranger and its 2.3L EcoBoost engine.</p>
+      <section aria-label="Exterior paint"><h2>Exterior paint</h2>
+        <div className="swatches">{PAINTS.map(p => <button key={p[1]} title={p[0]} aria-label={p[0]} aria-pressed={p === paint} style={{'--paint':p[1]}} onClick={() => setPaint(p)} />)}</div>
+        <div className="paint-name">{paint[0]}</div>
+      </section>
+      <section aria-label="Trim"><div className="section-heading"><h2>Trim</h2><small>Illustrative USD</small></div>
+        <div className="trims">{TRIMS.map(t => <button key={t.name} aria-pressed={trim === t} onClick={() => setTrim(t)}>
+          <i aria-hidden="true" />{t.name}<span>{t.price}</span>
+        </button>)}</div>
+      </section>
+      <button className="drive-cta" onClick={onDrive}>Drive It <Icon name="arrow" /></button>
+    </aside>
+    <Counters trim={trim} />
+  </>
+}
+
+function Speedometer({telemetryRef}) {
+  const [reading, setReading] = useState({mph: 0, gear: 'P'})
+  useEffect(() => {
+    const id = setInterval(() => {
+      const {mph, gear} = telemetryRef.current
+      setReading(prev => prev.mph === mph && prev.gear === gear ? prev : {mph, gear})
     }, 100)
-    return () => window.clearInterval(id)
-  }, [driving, telemetryRef])
+    return () => clearInterval(id)
+  }, [telemetryRef])
+  return <div className="speed"><b data-testid="speed-value">{reading.mph}</b> mph <span aria-label={'Gear ' + reading.gear}>{reading.gear}</span></div>
+}
 
-  return (
-    <>
-      {/* Top HUD Bar */}
-      <header className="pointer-events-none fixed inset-x-3 sm:inset-x-4 top-3 sm:top-4 z-10 flex items-start justify-between gap-2 sm:gap-3">
-        <div className="pointer-events-auto rounded-2xl border border-line bg-panel/85 px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-2xl backdrop-blur-xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[13px] sm:text-sm md:text-[15px] font-semibold tracking-[-0.01em] text-fg whitespace-nowrap">
-              Ford Ranger XLT FX4
-            </h1>
-            <span className="rounded-full border border-accent/35 bg-accent/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-accent whitespace-nowrap">
-              3D Explorer
-            </span>
-          </div>
-          <p className="mt-0.5 hidden sm:block text-xs text-muted">
-            Saber Metallic Orange · Procedural SuperCab Reference
-          </p>
-        </div>
-
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <motion.button
-            type="button"
-            data-testid="btn-reset"
-            onClick={onReset}
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            title="Reset view or truck position (R)"
-            className="min-h-[38px] sm:min-h-[40px] rounded-xl border border-line bg-panel/85 px-2.5 sm:px-3.5 py-2 text-xs md:text-[13px] font-semibold text-fg shadow-lg backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/10 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {driving ? 'Reset Truck' : 'Reset Camera'}
-          </motion.button>
-
-          <motion.button
-            type="button"
-            data-testid="btn-about"
-            onClick={onOpenAbout}
-            aria-expanded={aboutOpen}
-            aria-controls="about-drawer"
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            className="min-h-[38px] sm:min-h-[40px] rounded-xl border border-line bg-panel/85 px-2.5 sm:px-3.5 py-2 text-xs md:text-[13px] font-semibold text-fg shadow-lg backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/10 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            About Project
-          </motion.button>
-        </div>
-      </header>
-
-      {/* Subtle Orbit Hint (hidden in Drive Mode & narrow screens) */}
-      {!driving && (
-        <div className="pointer-events-none fixed bottom-[84px] right-4 z-[8] hidden md:block rounded-full border border-line bg-ink/70 px-3 py-1.5 font-mono text-[11px] text-muted backdrop-blur-md">
-          Drag to rotate · Scroll to zoom
-        </div>
-      )}
-
-      {/* Driving Mode HUD: Keyboard Guide + Simplified Telemetry */}
-      <AnimatePresence>
-        {driving && (
-          <motion.section
-            aria-label="Driving controls and telemetry"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="pointer-events-none fixed inset-x-4 bottom-[118px] sm:bottom-[84px] z-10 flex flex-col gap-2.5 md:flex-row md:items-end md:justify-between"
-          >
-            <div className="pointer-events-auto hidden sm:block rounded-2xl border border-line bg-panel/85 px-4 py-3 shadow-2xl backdrop-blur-xl">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
-                Driving Controls
-              </p>
-              <div className="mt-2 space-y-1.5 text-xs text-fg">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex gap-1">
-                    <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                      W
-                    </kbd>
-                    <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                      S
-                    </kbd>
-                  </span>
-                  <span className="text-muted">or ↑ ↓ Accelerate / Reverse</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex gap-1">
-                    <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                      A
-                    </kbd>
-                    <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                      D
-                    </kbd>
-                  </span>
-                  <span className="text-muted">or ← → Steer · Space Brake · R Reset</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pointer-events-auto self-end min-w-[186px] rounded-2xl border border-line bg-panel/85 px-4 py-2.5 sm:py-3 text-right shadow-2xl backdrop-blur-xl">
-              <span className="inline-block rounded-full border border-est/30 bg-est/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.06em] text-est">
-                Simplified Simulation
-              </span>
-              <div className="mt-1 flex items-baseline justify-end gap-1.5">
-                <span
-                  data-testid="speed-value"
-                  className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-fg"
-                >
-                  {telemetry.speedKmh}
-                </span>
-                <span className="font-mono text-xs uppercase text-muted">km/h</span>
-              </div>
-              <div className="mt-1 flex items-center justify-end gap-3 text-xs text-muted">
-                <span>
-                  Gear: <strong className="text-accent">{telemetry.gear}</strong>
-                </span>
-                <span>{telemetry.terrain}</span>
-              </div>
-            </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
-
-      {/* Bottom Mode Switcher Dock */}
-      <nav
-        aria-label="3D view and interaction modes"
-        className="fixed bottom-4 left-1/2 z-10 flex max-w-[calc(100vw-20px)] -translate-x-1/2 flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl border border-line bg-panel/88 p-1.5 sm:p-2 shadow-2xl backdrop-blur-xl"
-      >
-        <div
-          role="group"
-          aria-label="Rendering mode"
-          className="inline-flex items-center gap-0.5 sm:gap-1 rounded-xl border border-white/[0.07] bg-white/[0.04] p-1"
-        >
-          {RENDER_MODES.map((m) => {
-            const active = renderMode === m.id
-            return (
-              <motion.button
-                key={m.id}
-                type="button"
-                data-testid={m.testId}
-                aria-pressed={active}
-                onClick={() => onChangeRenderMode(m.id)}
-                whileTap={{ scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                className={`relative min-h-[34px] rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                  active ? 'text-ink' : 'text-muted hover:text-fg'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="render-mode-pill"
-                    transition={{ type: 'spring', bounce: 0.16, duration: 0.38 }}
-                    className="absolute inset-0 rounded-lg bg-fg"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">{m.label}</span>
-              </motion.button>
-            )
-          })}
-        </div>
-
-        <div className="hidden sm:block h-6 w-px bg-line shrink-0" aria-hidden="true" />
-
-        <motion.button
-          type="button"
-          data-testid="btn-explode"
-          aria-pressed={exploded}
-          onClick={onToggleExploded}
-          whileTap={{ scale: 0.97 }}
-          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-          className={`min-h-[36px] rounded-full border px-3 sm:px-3.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-            exploded
-              ? 'border-accent bg-accent text-ink'
-              : 'border-line bg-white/[0.04] text-fg hover:border-white/25 hover:bg-white/10'
-          }`}
-        >
-          Exploded View
-        </motion.button>
-
-        <motion.button
-          type="button"
-          data-testid="btn-drive"
-          aria-pressed={driving}
-          onClick={onToggleDriving}
-          whileTap={{ scale: 0.97 }}
-          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-          className={`min-h-[36px] rounded-full border px-3 sm:px-3.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-            driving
-              ? 'border-accent bg-accent text-ink'
-              : 'border-line bg-white/[0.04] text-fg hover:border-white/25 hover:bg-white/10'
-          }`}
-        >
-          Drive Mode
-        </motion.button>
-      </nav>
-    </>
-  )
+export function BottomBar({driving, exploded, inspect, onDrive, onExplode, reset, telemetryRef}) {
+  return <footer className="bottom-bar">
+    {driving ? <>
+      <div className="drive-guide"><b>WASD / Arrows</b> drive <b>Space</b> brake</div>
+      <button onClick={reset}><Icon name="reset" />Reset Truck</button>
+      <div className="simulation">Simplified physics simulation</div>
+      <Speedometer telemetryRef={telemetryRef} />
+    </> : <>
+      <button onClick={onExplode} aria-pressed={exploded}><Icon name="layers" />Exploded View</button>
+      <button onClick={reset}><Icon name="reset" />Reset Camera</button>
+      {inspect && <button className="inspect-drive" onClick={onDrive}>Drive It <Icon name="arrow" /></button>}
+      <span className="orbit-hint"><Icon name="mouse" />Drag to rotate · Scroll to zoom</span>
+    </>}
+  </footer>
 }

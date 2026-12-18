@@ -1,91 +1,50 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import SceneSetup from './components/SceneSetup.jsx'
 import { PartLabelsOverlay } from './components/PartLabels.jsx'
-import HudControls from './components/HudControls.jsx'
+import { Header, Showroom, BottomBar } from './components/HudControls.jsx'
 import AboutDrawer from './components/AboutDrawer.jsx'
+import { PAINTS, TRIMS } from './data/showroom.js'
 
 export default function App() {
-  const [renderMode, setRenderMode] = useState('shaded')
+  const [mode, setMode] = useState('showcase')
+  const [rendered, setRendered] = useState('showcase')
   const [exploded, setExploded] = useState(false)
   const [driving, setDriving] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [resetToken, setResetToken] = useState(0)
-
-  const vehicleRefs = useRef({
-    root: null,
-    suspension: null,
-    parts: {},
-    wheelMounts: {},
-    wheelSteers: {},
-    wheelSpins: {},
-  })
-
-  const telemetryRef = useRef({
-    speedKmh: 0,
-    gear: 'P',
-    terrain: 'Flat Track',
-  })
-
+  const [paint, setPaint] = useState(PAINTS[0])
+  const [trim, setTrim] = useState(TRIMS[1])
+  const vehicleRefs = useRef({root: null, suspension: null, parts: {}, wheelMounts: {}, wheelSteers: {}, wheelSpins: {}})
+  const telemetryRef = useRef({speed: 0, mph: 0, gear: 'P'})
   const labelDomRef = useRef({})
-
-  const handleToggleExploded = useCallback(() => {
-    setExploded((prev) => {
-      const next = !prev
-      if (next) setDriving(false)
-      return next
-    })
-  }, [])
-
-  const handleToggleDriving = useCallback(() => {
-    setDriving((prev) => {
-      const next = !prev
-      if (next) {
-        setExploded(false)
-        setRenderMode('shaded')
-      } else {
-        setResetToken((t) => t + 1)
-      }
-      return next
-    })
-  }, [])
-
-  const handleReset = useCallback(() => {
-    setResetToken((t) => t + 1)
-  }, [])
-
-  return (
-    <MotionConfig reducedMotion="user">
-      <div className="relative h-full w-full overflow-hidden bg-ink text-fg">
-        <SceneSetup
-          renderMode={renderMode}
-          exploded={exploded}
-          driving={driving}
-          aboutOpen={aboutOpen}
-          resetToken={resetToken}
-          vehicleRefs={vehicleRefs}
-          telemetryRef={telemetryRef}
-          labelDomRef={labelDomRef}
-          onTriggerReset={handleReset}
-        />
-
-        <PartLabelsOverlay labelDomRef={labelDomRef} />
-
-        <HudControls
-          renderMode={renderMode}
-          onChangeRenderMode={setRenderMode}
-          exploded={exploded}
-          onToggleExploded={handleToggleExploded}
-          driving={driving}
-          onToggleDriving={handleToggleDriving}
-          onReset={handleReset}
-          onOpenAbout={() => setAboutOpen(true)}
-          aboutOpen={aboutOpen}
-          telemetryRef={telemetryRef}
-        />
-
-        <AboutDrawer open={aboutOpen} onClose={() => setAboutOpen(false)} />
-      </div>
-    </MotionConfig>
-  )
+  const reset = useCallback(() => setResetToken(t => t + 1), [])
+  useEffect(() => {
+    if (mode === rendered) return
+    const id = setTimeout(() => setRendered(mode), 135)
+    return () => clearTimeout(id)
+  }, [mode, rendered])
+  function toggleDrive() {
+    setExploded(false)
+    setMode('showcase')
+    setRendered('showcase')
+    setDriving(!driving)
+    reset()
+  }
+  const inspect = exploded || rendered === 'xray'
+  return <MotionConfig reducedMotion="user">
+    <div className={'explorer' + (driving ? ' driving' : '')}>
+      <Header {...{mode, setMode, driving, toggleDrive, aboutOpen}} onAbout={() => setAboutOpen(true)} />
+      <main className={'workspace' + (driving || inspect ? ' wide' : '')}>
+        <div className={'stage' + (mode !== rendered ? ' fading' : '')}>
+          <SceneSetup renderMode={rendered} {...{paint: paint[1], exploded, driving, aboutOpen, resetToken, vehicleRefs, telemetryRef, labelDomRef}} onTriggerReset={reset} />
+          <PartLabelsOverlay labelDomRef={labelDomRef} />
+          {rendered === 'xray' && <div className="legend"><span><i />Outer shell</span><span><i />Mechanical assemblies</span></div>}
+        </div>
+        {!driving && !inspect && <Showroom {...{paint, setPaint, trim, setTrim}} onDrive={toggleDrive} />}
+      </main>
+      <BottomBar {...{driving, exploded, reset, telemetryRef}} inspect={inspect} onDrive={toggleDrive} onExplode={() => setExploded(!exploded)} />
+      <AboutDrawer open={aboutOpen} onClose={() => setAboutOpen(false)} />
+    </div>
+  </MotionConfig>
 }

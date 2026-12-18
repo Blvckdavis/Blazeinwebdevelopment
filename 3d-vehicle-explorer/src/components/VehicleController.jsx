@@ -1,243 +1,131 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { WHEEL_SPECS } from '../data/parts.js'
-import { sampleTerrain } from './DrivingCourse.jsx'
+import { LIMIT, rocks, snowHeight } from '../three/terrain.js'
 
-export default function VehicleController({
-  driving,
-  aboutOpen,
-  resetToken,
-  vehicleRefs,
-  telemetryRef,
-  onTriggerReset,
-}) {
+const DRIVE_KEYS = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space'])
+const initial = () => ({x: 0, z: 0, heading: 0, speed: 0, steer: 0, pitch: 0, roll: 0, heave: 0})
+const slow = (v, amount) => Math.sign(v) * Math.max(0, Math.abs(v) - amount)
+
+export default function VehicleController({ driving, aboutOpen, resetToken, vehicleRefs, telemetryRef, onTriggerReset }) {
   const { camera, controls } = useThree()
-
-  const keysRef = useRef({
-    forward: false,
-    backward: false,
-    left: false,
-    right: false,
-    brake: false,
-  })
-
-  const driveRef = useRef({
-    x: 0,
-    z: 0,
-    heading: 0,
-    speed: 0,
-    steerAngle: 0,
-    pitch: 0,
-    roll: 0,
-    heave: 0,
-  })
-
-  const desiredCam = useRef(new THREE.Vector3())
-  const desiredLook = useRef(new THREE.Vector3())
-
-  const resetPose = () => {
-    const d = driveRef.current
-    d.x = 0
-    d.z = 0
-    d.heading = 0
-    d.speed = 0
-    d.steerAngle = 0
-    d.pitch = 0
-    d.roll = 0
-    d.heave = 0
-
-    if (vehicleRefs.current.root) {
-      vehicleRefs.current.root.position.set(0, 0, 0)
-      vehicleRefs.current.root.rotation.set(0, 0, 0)
-    }
-    if (vehicleRefs.current.suspension) {
-      vehicleRefs.current.suspension.position.set(0, 0, 0)
-      vehicleRefs.current.suspension.rotation.set(0, 0, 0)
-    }
-    Object.values(vehicleRefs.current.wheelSteers).forEach((p) => {
-      if (p) p.rotation.y = 0
-    })
-
-    telemetryRef.current = { speedKmh: 0, gear: 'P', terrain: 'Flat Track' }
-  }
+  const keys = useRef(new Set())
+  const drive = useRef(initial())
+  const heights = useRef(new Float32Array(4))
+  const cam = useRef(new THREE.Vector3())
+  const look = useRef(new THREE.Vector3())
 
   useEffect(() => {
-    resetPose()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driving, resetToken])
+    keys.current.clear()
+    const d = drive.current = initial()
+    const refs = vehicleRefs.current
+    refs.root?.position.set(0, 0, 0)
+    refs.root?.rotation.set(0, 0, 0)
+    refs.suspension?.rotation.set(0, 0, 0)
+    for (const spec of refs.ranger.wheels) {
+      refs.wheelSteers[spec.id]?.rotation.set(0, 0, 0)
+      refs.wheelSpins[spec.id]?.rotation.set(0, 0, 0)
+    }
+    Object.assign(telemetryRef.current, {speed: 0, mph: 0, gear: 'P'})
+    if (driving) {
+      d.heave = snowHeight(0, 0)
+      camera.position.set(0, d.heave + 3.05, -8.8)
+      controls?.target.set(0, d.heave + 1, 0)
+    }
+  }, [driving, resetToken, camera, controls, vehicleRefs, telemetryRef])
 
   useEffect(() => {
-    const onKeyDown = (e) => {
-      if (aboutOpen) return
-      const k = e.key.toLowerCase()
-      if (k === 'w' || e.key === 'ArrowUp') {
-        keysRef.current.forward = true
-        if (driving) e.preventDefault()
-      }
-      if (k === 's' || e.key === 'ArrowDown') {
-        keysRef.current.backward = true
-        if (driving) e.preventDefault()
-      }
-      if (k === 'a' || e.key === 'ArrowLeft') {
-        keysRef.current.left = true
-        if (driving) e.preventDefault()
-      }
-      if (k === 'd' || e.key === 'ArrowRight') {
-        keysRef.current.right = true
-        if (driving) e.preventDefault()
-      }
-      if (e.code === 'Space') {
-        keysRef.current.brake = true
-        if (driving) e.preventDefault()
-      }
-      if (k === 'r') {
-        onTriggerReset()
-      }
+    const pressed = keys.current
+    const down = e => {
+      if (aboutOpen || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.code === 'KeyR' && !e.repeat) onTriggerReset()
+      if (!driving || !DRIVE_KEYS.has(e.code)) return
+      if (e.code === 'Space' && e.target.closest?.('button')) return
+      e.preventDefault()
+      pressed.add(e.code)
     }
-
-    const onKeyUp = (e) => {
-      const k = e.key.toLowerCase()
-      if (k === 'w' || e.key === 'ArrowUp') keysRef.current.forward = false
-      if (k === 's' || e.key === 'ArrowDown') keysRef.current.backward = false
-      if (k === 'a' || e.key === 'ArrowLeft') keysRef.current.left = false
-      if (k === 'd' || e.key === 'ArrowRight') keysRef.current.right = false
-      if (e.code === 'Space') keysRef.current.brake = false
-    }
-
-    const clearKeys = () => {
-      keysRef.current.forward = false
-      keysRef.current.backward = false
-      keysRef.current.left = false
-      keysRef.current.right = false
-      keysRef.current.brake = false
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    window.addEventListener('blur', clearKeys)
+    const up = e => pressed.delete(e.code)
+    const clear = () => pressed.clear()
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', clear)
     return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
-      window.removeEventListener('blur', clearKeys)
+      clear()
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', clear)
     }
   }, [aboutOpen, driving, onTriggerReset])
 
   useFrame((_, delta) => {
-    if (!driving) return
+    if (!driving || aboutOpen) return
+    const refs = vehicleRefs.current
+    const { wheels, wheelbase, track } = refs.ranger
     const dt = Math.min(delta, 0.05)
-    const keys = keysRef.current
-    const d = driveRef.current
-
-    const accelRate = 9.5
-    const reverseRate = 6.0
-    const brakeRate = 18.0
-    const drag = 2.4
-    const maxForward = 14.5
-    const maxReverse = -5.5
-
-    if (keys.brake) {
-      if (Math.abs(d.speed) < 0.25) {
-        d.speed = 0
-      } else {
-        d.speed -= Math.sign(d.speed) * brakeRate * dt
-      }
-    } else if (keys.forward) {
-      d.speed += accelRate * dt
-    } else if (keys.backward) {
-      d.speed -= reverseRate * dt
+    const d = drive.current
+    const k = keys.current
+    const forward = k.has('KeyW') || k.has('ArrowUp')
+    const backward = k.has('KeyS') || k.has('ArrowDown')
+    const throttle = Number(forward) - Number(backward)
+    if (k.has('Space')) d.speed = slow(d.speed, 18 * dt)
+    else if (throttle) d.speed += throttle * (throttle > 0 ? 6.4 : 5) * dt
+    else d.speed = slow(d.speed, 2.4 * dt)
+    d.speed = THREE.MathUtils.clamp(d.speed, -5.5, 15)
+    const steering = Number(k.has('KeyA') || k.has('ArrowLeft')) - Number(k.has('KeyD') || k.has('ArrowRight'))
+    d.steer = THREE.MathUtils.damp(d.steer, steering * 0.48, 9, dt)
+    const heading = d.heading + d.speed / wheelbase * Math.tan(d.steer) * dt
+    let sin = Math.sin(heading), cos = Math.cos(heading)
+    const x = d.x + sin * d.speed * dt, z = d.z + cos * d.speed * dt
+    const blocked = Math.abs(x) > LIMIT || Math.abs(z) > LIMIT || rocks.some(rock => {
+      const dx = rock.x - x, dz = rock.z - z
+      const across = Math.max(0, Math.abs(dx * cos - dz * sin) - 0.9)
+      const along = Math.max(0, Math.abs(dx * sin + dz * cos) - 2.48)
+      return across * across + along * along < (rock.r * 0.84) ** 2
+    })
+    if (blocked) {
+      d.speed = 0
+      sin = Math.sin(d.heading)
+      cos = Math.cos(d.heading)
     } else {
-      if (Math.abs(d.speed) < 0.08) {
-        d.speed = 0
-      } else {
-        d.speed -= Math.sign(d.speed) * drag * dt
-      }
+      d.x = x
+      d.z = z
+      d.heading = heading
     }
 
-    d.speed = THREE.MathUtils.clamp(d.speed, maxReverse, maxForward)
+    const h = heights.current
+    wheels.forEach((w, i) => {
+      h[i] = snowHeight(d.x + w.x * cos + w.z * sin, d.z - w.x * sin + w.z * cos)
+    })
+    const pitch = -Math.atan2((h[0] + h[1] - h[2] - h[3]) / 2, wheelbase)
+    const roll = Math.atan2((h[0] + h[2] - h[1] - h[3]) / 2, track)
+    d.pitch = THREE.MathUtils.damp(d.pitch, pitch - throttle * 0.014, 10, dt)
+    d.roll = THREE.MathUtils.damp(d.roll, roll - d.steer * d.speed * 0.005, 10, dt)
+    d.heave = THREE.MathUtils.damp(d.heave, (h[0] + h[1] + h[2] + h[3]) / 4, 14, dt)
+    refs.root.position.set(d.x, d.heave, d.z)
+    refs.root.rotation.y = d.heading
+    refs.suspension.rotation.set(d.pitch, 0, d.roll)
+    // Resolve each contact height in the tilted chassis's local coordinates.
+    const cp = Math.cos(d.pitch), sp = Math.sin(d.pitch)
+    const cr = Math.cos(d.roll), sr = Math.sin(d.roll)
+    wheels.forEach((w, i) => {
+      const y = (h[i] + w.radius - d.heave - cp * sr * w.x + sp * w.z) / (cp * cr)
+      refs.wheelMounts[w.id].position.set(w.x, y, w.z)
+      refs.wheelSpins[w.id].rotation.x += d.speed * dt / w.radius
+      if (w.front) refs.wheelSteers[w.id].rotation.y = d.steer
+    })
 
-    const targetSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0)
-    d.steerAngle = THREE.MathUtils.lerp(d.steerAngle, targetSteer * 0.44, Math.min(1, dt * 10))
-
-    const wheelbase = 3.22
-    if (Math.abs(d.speed) > 0.05) {
-      const angularVel = (d.speed / wheelbase) * Math.tan(d.steerAngle)
-      d.heading += angularVel * dt
-    }
-
-    d.x += Math.sin(d.heading) * d.speed * dt
-    d.z += Math.cos(d.heading) * d.speed * dt
-    d.x = THREE.MathUtils.clamp(d.x, -17.5, 13.5)
-    d.z = THREE.MathUtils.clamp(d.z, -11, 27)
-
-    const sinH = Math.sin(d.heading)
-    const cosH = Math.cos(d.heading)
-    let activeTerrain = 'Flat Track'
-    const wheelHeights = []
-
-    for (const spec of WHEEL_SPECS) {
-      const wx = d.x + spec.x * cosH + spec.z * sinH
-      const wz = d.z - spec.x * sinH + spec.z * cosH
-      const sample = sampleTerrain(wx, wz)
-      wheelHeights.push(sample.height)
-      if (sample.height > 0.01) activeTerrain = sample.label
-    }
-
-    const frontAvg = (wheelHeights[0] + wheelHeights[1]) * 0.5
-    const rearAvg = (wheelHeights[2] + wheelHeights[3]) * 0.5
-    const leftAvg = (wheelHeights[0] + wheelHeights[2]) * 0.5
-    const rightAvg = (wheelHeights[1] + wheelHeights[3]) * 0.5
-
-    const targetHeave = (frontAvg + rearAvg) * 0.5
-    const terrainPitch = -Math.atan2(frontAvg - rearAvg, wheelbase) * 1.15
-    const accelSquat = (keys.forward ? -0.024 : 0) + (keys.brake && d.speed > 1 ? 0.036 : 0)
-    const targetPitch = terrainPitch + accelSquat
-
-    const terrainRoll = Math.atan2(leftAvg - rightAvg, 1.72) * 1.1
-    const cornerRoll = -d.steerAngle * (d.speed / maxForward) * 0.075
-    const targetRoll = terrainRoll + cornerRoll
-
-    const damp = Math.min(1, dt * 12)
-    d.heave = THREE.MathUtils.lerp(d.heave, targetHeave, damp)
-    d.pitch = THREE.MathUtils.lerp(d.pitch, targetPitch, damp)
-    d.roll = THREE.MathUtils.lerp(d.roll, targetRoll, damp)
-
-    if (vehicleRefs.current.root) {
-      vehicleRefs.current.root.position.set(d.x, d.heave, d.z)
-      vehicleRefs.current.root.rotation.y = d.heading
-    }
-    if (vehicleRefs.current.suspension) {
-      vehicleRefs.current.suspension.rotation.x = d.pitch
-      vehicleRefs.current.suspension.rotation.z = d.roll
-    }
-
-    const spinDelta = (d.speed * dt) / 0.41
-    for (const spec of WHEEL_SPECS) {
-      const spin = vehicleRefs.current.wheelSpins[spec.id]
-      if (spin) spin.rotation.x += spinDelta
-      if (spec.front) {
-        const steer = vehicleRefs.current.wheelSteers[spec.id]
-        if (steer) steer.rotation.y = d.steerAngle
-      }
-    }
-
-    // Smooth follow camera trailing behind the truck
-    desiredCam.current.set(d.x - sinH * 7.4, 2.85 + d.heave * 0.5, d.z - cosH * 7.4)
-    desiredLook.current.set(d.x + sinH * 1.8, 1.05 + d.heave, d.z + cosH * 1.8)
-    camera.position.lerp(desiredCam.current, Math.min(1, dt * 5.2))
+    cam.current.set(d.x - sin * 8.8, d.heave + 3.05, d.z - cos * 8.8)
+    cam.current.y = Math.max(cam.current.y, snowHeight(cam.current.x, cam.current.z) + 1.9)
+    camera.position.lerp(cam.current, 1 - Math.exp(-5.2 * dt))
+    look.current.set(d.x + sin * 1.3, d.heave + 0.8, d.z + cos * 1.3)
     if (controls) {
-      controls.target.lerp(desiredLook.current, Math.min(1, dt * 7.5))
+      controls.target.lerp(look.current, 1 - Math.exp(-8 * dt))
       camera.lookAt(controls.target)
-    } else {
-      camera.lookAt(desiredLook.current)
-    }
-
-    telemetryRef.current = {
-      speedKmh: Math.round(Math.abs(d.speed) * 3.6),
-      gear: d.speed > 0.15 ? 'D' : d.speed < -0.15 ? 'R' : 'P',
-      terrain: activeTerrain,
-    }
+    } else camera.lookAt(look.current)
+    const telemetry = telemetryRef.current
+    telemetry.speed = d.speed
+    telemetry.mph = Math.round(Math.abs(d.speed) * 2.23694)
+    telemetry.gear = d.speed > 0.1 ? 'D' : d.speed < -0.1 ? 'R' : 'P'
   })
-
   return null
 }

@@ -56,16 +56,12 @@ export default function AboutDrawer({ open, onClose }) {
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-[13.5px] leading-relaxed text-muted">
               <section>
                 <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.09em] text-fg">
-                  1. Procedural 3D Scene &amp; Rendering
+                  1. 3D Model &amp; Rendering
                 </h3>
                 <p className="mt-1.5">
-                  Built with React, Three.js, and React Three Fiber. The Saber Metallic Orange body shell,
-                  SuperCab greenhouse, hood, and bed sides are extruded from 2D side-profile{' '}
-                  <code className="text-fg">THREE.Shape</code> curves with beveled edges and physical
-                  clearcoat materials (<code className="text-fg">clearcoat: 1.0</code>). Studio reflections
-                  are generated procedurally with <code className="text-fg">Lightformer</code> panels
-                  instead of external HDR downloads so zero network textures or <code className="text-fg">.glb</code>{' '}
-                  assets are needed.
+                  React Three Fiber loads the 2019 Ranger from a local GLB. The viewer separates
+                  the four wheels, fits the body over the estimated chassis and applies clearcoat
+                  to painted areas of the shared texture. A studio HDR lights the truck.
                 </p>
               </section>
 
@@ -74,10 +70,10 @@ export default function AboutDrawer({ open, onClose }) {
                   2. View Switching &amp; Exploded Assembly
                 </h3>
                 <p className="mt-1.5">
-                  <strong>Shaded</strong>, <strong>Wireframe</strong>, and <strong>X-Ray</strong> dynamically
-                  toggle material wireframe and outer-shell transparency to reveal internal mechanicals.{' '}
-                  <strong>Exploded View</strong> smoothly damps each subsystem along its assembly vector and
-                  projects 3D anchor coordinates into collision-free left/right screen-space callouts.
+                  <strong>Showcase</strong>, <strong>Wireframe</strong>, and <strong>X-Ray</strong> dynamically
+                  switch between clearcoat paint, blue edge outlines and a translucent shell with orange mechanical highlights.{' '}
+                  <strong>Exploded View</strong> lifts the shell and separates the mechanical parts, then
+                  connects each assembly to its label with a thin line.
                 </p>
               </section>
 
@@ -89,32 +85,33 @@ export default function AboutDrawer({ open, onClose }) {
                   Inspection uses damped <code className="text-fg">OrbitControls</code> with one-click camera
                   reset. In <strong>Drive Mode</strong>, keyboard listeners (<code className="text-fg">WASD</code> /
                   Arrow keys / <code className="text-fg">Space</code>) drive a simplified kinematic bicycle
-                  simulation while querying a procedural obstacle heightmap under each wheel to animate
+                  simulation while querying a snowy trail heightmap under each wheel to animate
                   chassis pitch, roll, heave, and a trailing follow camera.
                 </p>
               </section>
 
               <div className="rounded-xl border border-est/30 bg-est/10 p-3.5 text-[#f4dcb1]">
                 <p className="text-xs font-semibold uppercase tracking-[0.06em] text-est">
-                  Single-Photo &amp; Estimated-Part Limitation
+                  Estimated internal parts
                 </p>
                 <p className="mt-1 text-[13px]">
-                  Because the primary reference is a single front-three-quarter photograph, hidden and
-                  internal components — including the rear bed/tailgate details, brake rotors/calipers,
-                  ladder frame, coilovers, 2.3L EcoBoost engine, battery, exhaust, fuel tank, driveshaft,
-                  and cabin seats — are <strong>estimated</strong> and marked with an{' '}
+                  The engine, suspension, wiring, battery, fuel tank, drivetrain, exhaust and
+                  cabin are procedural approximations. Their labels carry an{' '}
                   <strong className="text-est">ESTIMATED</strong> badge.
                 </p>
               </div>
 
               <div className="rounded-xl border border-line bg-white/[0.03] p-3.5 text-xs text-fg">
-                <p className="font-semibold">Reference Photo Credit</p>
+                <p className="font-semibold">Model and reference credits</p>
                 <p className="mt-1 text-muted">
-                  Kevauto, Wikimedia Commons, CC BY-SA 4.0.
+                  <a className="underline" href="https://sketchfab.com/3d-models/2019-ford-ranger-602aa36a40344070985a65b52e066b33">
+                    2019 Ford Ranger
+                  </a> by asian3dmodel, licensed under{' '}
+                  <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+                  The viewer adjusts scale, materials and wheel pivots at runtime.
                 </p>
-                <p className="mt-1.5 text-[11.5px] text-muted">
-                  Additional side-profile, rear-detail, and blueprint views were used solely for
-                  overall proportion reference; all 3D geometry remains 100% procedural.
+                <p className="mt-1 text-muted">
+                  Original photo reference by Kevauto, Wikimedia Commons, CC BY-SA 4.0.
                 </p>
               </div>
             </div>
